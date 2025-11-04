@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Calculadora de Resistor — Ohms Ideais</title>
+<style>
+  :root{
+    --bg:#0c1024; --panel:#12183a; --ink:#eaf0ff; --muted:#a7b1d8; --brand:#77ffd9; --accent:#6aa8ff; --line:rgba(255,255,255,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0; font: 400 15px/1.6 system-ui, -apple-system, Segoe UI, Roboto, "Inter", sans-serif; color:var(--ink); background: radial-gradient(1200px 600px at 20% 0%, #0f1a44 0%, #0c1024 50%, #090d1c 100%);}
+  header{max-width:980px;margin:24px auto 0;padding:12px 16px 0}
+  h1{margin:0 0 6px;font-weight:700;letter-spacing:.2px}
+  p.lead{margin:0;color:var(--muted)}
+  main{max-width:980px;margin:16px auto 40px;padding:16px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01)); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 4px 24px rgba(0,0,0,.25)}
+  .grid{display:grid; gap:12px}
+  @media(min-width:850px){ .grid{grid-template-columns: 1.05fr .95fr} }
+  .field{display:flex; gap:10px; align-items:center; margin:8px 0}
+  .field label{min-width:210px; color:var(--muted)}
+  .field input, .field select{flex:1; padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:#0e1530; color:var(--ink); outline:none}
+  .field input:focus, .field select:focus{box-shadow:0 0 0 2px rgba(106,168,255,.35)}
+  .help{font-size:.92rem; color:var(--muted); margin-top:6px}
+  .actions{display:flex; gap:10px; flex-wrap:wrap; margin:14px 0}
+  button{padding:10px 14px; border-radius:12px; border:1px solid var(--line); background:#0f1736; color:var(--ink); cursor:pointer}
+  button.primary{background:linear-gradient(180deg,#2a3d86,#1a2a66)}
+  .result{background:linear-gradient(180deg, rgba(119,255,217,.10), rgba(106,168,255,.06)); border:1px solid var(--line); border-radius:14px; padding:14px; margin-top:14px}
+  .result h3{margin:0 0 8px}
+  .kv{display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:center}
+  .kv div.key{color:var(--muted)}
+  .ohm{font-variant-numeric: tabular-nums}
+  .bands{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px}
+  .band{width:28px; height:60px; border-radius:4px; border:1px solid rgba(0,0,0,.3); box-shadow: inset 0 0 0 2px rgba(255,255,255,.08)}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; font-size:.9rem; color:var(--muted); margin-top:6px}
+  .mini{display:inline-block; width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.35); vertical-align:-2px;}
+  .warn{color:#ffd780}
+  footer{max-width:980px;margin:24px auto 40px; padding:0 16px; color:var(--muted); font-size:.92rem}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Calculadora de Resistor — Ohms Ideais</h1>
+    <p class="lead">Informe a tensão da fonte, a queda de tensão (ex.: Vf do LED) e a corrente desejada. Eu calculo o <b>R ideal</b>, sugiro o <b>valor comercial (E12/E24)</b>, a <b>potência</b> e mostro as <b>faixas de cores</b>.</p>
+  </header>
+
+  <main>
+    <div class="card grid">
+      <section>
+        <div class="field">
+          <label for="vs">Tensão da fonte (V)</label>
+          <input id="vs" type="number" step="0.01" value="5" />
+        </div>
+        <div class="field">
+          <label for="vd">Queda de tensão (V)<br><small class="help">Ex.: Vf do LED. Se não houver, deixe 0.</small></label>
+          <input id="vd" type="number" step="0.01" value="2" />
+        </div>
+        <div class="field">
+          <label for="i">Corrente desejada (mA)</label>
+          <input id="i" type="number" step="0.1" value="20" />
+        </div>
+        <div class="field">
+          <label for="serie">Série comercial</label>
+          <select id="serie">
+            <option value="E12" selected>E12 (padrão)</option>
+            <option value="E24">E24</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="unitR">Unidade de exibição (Ω)</label>
+          <select id="unitR">
+            <option value="p">pΩ</option>
+            <option value="n">nΩ</option>
+            <option value="u">μΩ</option>
+            <option value="m">mΩ</option>
+            <option value="">Ω</option>
+            <option value="k" selected>kΩ</option>
+            <option value="M">MΩ</option>
+            <option value="G">GΩ</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button class="primary" id="calcBtn">Calcular</button>
+          <button id="exLed">Exemplo LED 5V → 20 mA</button>
+          <button id="limpar">Limpar</button>
+        </div>
+        <div class="help">Fórmula principal: <b>R = ΔV / I</b>, onde ΔV = Vs − Vd e I em ampères. Potência no resistor: <b>P = I²·R</b>.</div>
+      </section>
+
+      <section>
+        <div class="result" id="out" hidden>
+          <h3>Resultados</h3>
+          <div class="kv">
+            <div class="key">R (ideal):</div>
+            <div class="val ohm" id="rIdeal">—</div>
+            <div class="key">R (comercial):</div>
+            <div class="val ohm" id="rStd">—</div>
+            <div class="key">Desvio p/ ideal:</div>
+            <div class="val" id="rDev">—</div>
+            <div class="key">Queda no resistor (ΔV):</div>
+            <div class="val" id="dV">—</div>
+            <div class="key">Potência dissipada (P):</div>
+            <div class="val" id="p">—</div>
+            <div class="key">Wattagem sugerida:</div>
+            <div class="val" id="watt">—</div>
+          </div>
+          <div class="bands" id="bands" aria-label="Faixas de cores do resistor"></div>
+          <div class="legend">
+            <span><span class="mini" style="background:#623b2a"></span> marrom</span>
+            <span><span class="mini" style="background:#a00"></span> vermelho</span>
+            <span><span class="mini" style="background:#f60"></span> laranja</span>
+            <span><span class="mini" style="background:#ff0"></span> amarelo</span>
+            <span><span class="mini" style="background:#0a0"></span> verde</span>
+            <span><span class="mini" style="background:#00f"></span> azul</span>
+            <span><span class="mini" style="background:#80f"></span> violeta</span>
+            <span><span class="mini" style="background:#ccc"></span> cinza</span>
+            <span><span class="mini" style="background:#fff"></span> branco</span>
+            <span><span class="mini" style="background:#000"></span> preto</span>
+            <span><span class="mini" style="background:gold"></span> ouro (×0,1 / ±5%)</span>
+            <span><span class="mini" style="background:silver"></span> prata (×0,01)</span>
+          </div>
+          <div class="help warn" id="notes"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    Dica rápida: para LED, use a queda de tensão como <i>Vf</i> (ex.: vermelho ≈ 1,8–2,2 V; verde/azul ≈ 2,8–3,3 V) e corrente de 5–20 mA.
+  </footer>
+
+<script>
+(function(){
+  const vs = document.getElementById('vs');
+  const vd = document.getElementById('vd');
+  const i  = document.getElementById('i');
+  const serie = document.getElementById('serie');
+  const unit = document.getElementById('unitR');
+  const out = document.getElementById('out');
+  const rIdealEl = document.getElementById('rIdeal');
+  const rStdEl   = document.getElementById('rStd');
+  const rDevEl   = document.getElementById('rDev');
+  const dVEl     = document.getElementById('dV');
+  const pEl      = document.getElementById('p');
+  const wEl      = document.getElementById('watt');
+  const bandsEl  = document.getElementById('bands');
+  const notesEl  = document.getElementById('notes');
+
+  document.getElementById('calcBtn').addEventListener('click', calc);
+  document.getElementById('exLed').addEventListener('click', ()=>{ vs.value=5; vd.value=2; i.value=20; serie.value='E12'; calc(); });
+  document.getElementById('limpar').addEventListener('click', ()=>{ vs.value=''; vd.value='0'; i.value=''; out.hidden=true; });
+  unit.addEventListener('change', ()=>{ if(!out.hidden) calc(); });
+
+  function calc(){
+    try{
+      notesEl.textContent='';
+      const Vs = parseFloat(vs.value);
+      const Vd = parseFloat(vd.value||0);
+      const I_mA = parseFloat(i.value);
+      const ser = serie.value;
+
+      if(!isFinite(Vs) || !isFinite(I_mA) || I_mA<=0){
+        alert('Preencha pelo menos: Tensão da fonte (V) e Corrente (mA) > 0.');
+        return;
+      }
+
+      const dV = Vs - (isFinite(Vd)?Vd:0);
+      const I = I_mA / 1000; // A
+      let Rideal = dV / I; // Ω
+
+      out.hidden=false;
+      dVEl.textContent = fmtVolt(dV);
+
+      if(!(isFinite(Rideal) && Rideal>0)){
+        rIdealEl.textContent='—';
+        rStdEl.textContent='—';
+        rDevEl.textContent='—';
+        pEl.textContent='—';
+        wEl.textContent='—';
+        bandsEl.innerHTML='';
+        notesEl.textContent='Verifique os campos: ΔV deve ser > 0 e corrente (mA) > 0.';
+        return;
+      }
+
+      const Rstd = nearestStandard(Rideal, ser);
+      const usedR = (isFinite(Rstd) && Rstd>0) ? Rstd : Rideal;
+      const P = I*I*usedR;
+      const watt = suggestWatt(P);
+
+      rIdealEl.textContent = fmtOhmUnit(Rideal, unit.value);
+      rStdEl.textContent   = fmtOhmUnit(usedR, unit.value) + ` (${ser})`;
+      const dev = (Math.abs(usedR - Rideal)/Rideal)*100;
+      rDevEl.textContent   = (isFinite(dev)? dev.toFixed(2) : '—') + '%';
+      pEl.textContent      = fmtWatt(P) + ' (no resistor)';
+      wEl.textContent      = watt + ' recomendado';
+
+      renderBands(usedR);
+
+      if(dV <= 0){
+        notesEl.textContent = 'A queda disponível no resistor é ≤ 0 V. Diminua a Vf/queda ou aumente a fonte.';
+      } else if(P > parseFloat(watt)*0.6){
+        notesEl.textContent = 'A potência está alta para este encapsulamento — considere maior wattagem.';
+      }
+    }catch(err){
+      out.hidden=false;
+      notesEl.textContent = 'Erro no cálculo: ' + (err && err.message ? err.message : err);
+      console.error(err);
+    }
+  }
+
+  // Série comercial (E12/E24)
+  function nearestStandard(R, series){
+    const e12 = [1.0,1.2,1.5,1.8,2.2,2.7,3.3,3.9,4.7,5.6,6.8,8.2];
+    const e24 = [1.0,1.1,1.2,1.3,1.5,1.6,1.8,2.0,2.2,2.4,2.7,3.0,3.3,3.6,3.9,4.3,4.7,5.1,5.6,6.2,6.8,7.5,8.2,9.1];
+    const base = (series==='E24')? e24 : e12;
+    if(R<=0) return 0;
+    const exp = Math.floor(Math.log10(R));
+    const decade = Math.pow(10, exp);
+    const norm = R/decade;
+    let best = base[0], diff = Infinity;
+    for(const b of base){
+      const d = Math.abs(b - norm);
+      if(d < diff){ diff = d; best = b; }
+    }
+    return best * decade;
+  }
+
+  function suggestWatt(P){
+    const opts = [0.125, 0.25, 0.5, 1, 2, 5];
+    const need = P * 2.0; // margem 2×
+    for(const w of opts){ if(need <= w) return w.toString()+' W'; }
+    return '≥ 5 W';
+  }
+
+  // Faixas de cores (4 bandas: dois dígitos + multiplicador + tolerância ouro 5%)
+  function renderBands(R){
+    bandsEl.innerHTML='';
+    if(R<=0 || !isFinite(R)) return;
+
+    const n = Math.floor(Math.log10(R));
+    const scale = R / Math.pow(10, n-1); // 10..99
+    const d1 = Math.floor(scale/10) % 10;
+    const d2 = Math.floor(scale % 10);
+    const mExp = n-1; // multiplicador 10^(n-1)
+
+    const digitColor = ['#000','#623b2a','#a00','#f60','#ff0','#0a0','#00f','#80f','#ccc','#fff'];
+    const multColor  = {
+      '-2':'silver', '-1':'gold', '0':'#000', '1':'#623b2a', '2':'#a00', '3':'#f60', '4':'#ff0', '5':'#0a0', '6':'#00f', '7':'#80f', '8':'#ccc', '9':'#fff'
+    };
+
+    const b1 = mkBand(digitColor[d1]);
+    const b2 = mkBand(digitColor[d2]);
+    const b3 = mkBand(multColor[String(mExp)] || '#000');
+    const b4 = mkBand('gold'); // tolerância 5%
+
+    bandsEl.append(b1,b2,b3,b4);
+  }
+  function mkBand(bg){ const e = document.createElement('div'); e.className='band'; e.style.background = bg; return e; }
+
+  // Formatadores
+  function unitScale(p){
+    return p==='p'?1e-12: p==='n'?1e-9: p==='u'?1e-6: p==='m'?1e-3: p==='k'?1e3: p==='M'?1e6: p==='G'?1e9: 1;
+  }
+  function unitLabel(p){ return (p==='u'?'μ':p) + 'Ω'; }
+  function trimNum(x, d=3){ return Number.parseFloat(x.toFixed(d)).toString(); }
+  function fmtOhmUnit(R, p){
+    if(!isFinite(R)) return '—';
+    const val = R / unitScale(p);
+    return trimNum(val, 3) + ' ' + unitLabel(p);
+  }
+  function fmtVolt(v){ return Number(v).toFixed(3).replace(/\.0+$/,'') + ' V'; }
+  function fmtWatt(w){
+    const a = Math.abs(w);
+    if(a<1) return (w*1000).toFixed(2).replace(/\.0+$/,'') + ' mW';
+    return w.toFixed(3).replace(/\.0+$/,'') + ' W';
+  }
+})();
+</script>
+</body>
+</html>
